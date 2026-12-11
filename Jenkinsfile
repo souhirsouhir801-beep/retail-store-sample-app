@@ -25,23 +25,23 @@ pipeline {
 
         stage('Build Docker Image') {
             steps {
-                sh "docker build -t ${ECR_REPO}:${BUILD_NUMBER} src/ui"
+                sh "docker build -t ${env.ECR_REPO}:${env.BUILD_NUMBER} src/ui"
             }
         }
 
         stage('Trivy Security Scan') {
             steps {
-                sh "trivy image --severity HIGH,CRITICAL --exit-code 0 ${ECR_REPO}:${BUILD_NUMBER}"
+                sh "trivy image --severity HIGH,CRITICAL --exit-code 0 ${env.ECR_REPO}:${env.BUILD_NUMBER}"
             }
         }
 
         stage('Push to Amazon ECR') {
             steps {
                 sh """
-                    aws ecr get-login-password --region ${AWS_REGION} |
-                    docker login --username AWS --password-stdin ${ECR_REGISTRY}
+                    aws ecr get-login-password --region ${env.AWS_REGION} |
+                    docker login --username AWS --password-stdin ${env.ECR_REGISTRY}
 
-                    docker push ${ECR_REPO}:${BUILD_NUMBER}
+                    docker push ${env.ECR_REPO}:${env.BUILD_NUMBER}
                 """
             }
         }
@@ -49,8 +49,8 @@ pipeline {
         stage('Deploy to Amazon EKS') {
             steps {
                 sh """
-                    aws eks update-kubeconfig --name ${CLUSTER} --region ${AWS_REGION}
-                    kubectl set image deployment/ui ui=${ECR_REPO}:${BUILD_NUMBER} -n retail
+                    aws eks update-kubeconfig --name ${env.CLUSTER} --region ${env.AWS_REGION}
+                    kubectl set image deployment/ui ui=${env.ECR_REPO}:${env.BUILD_NUMBER} -n retail
                     kubectl rollout status deployment/ui -n retail --timeout=180s
                 """
             }
